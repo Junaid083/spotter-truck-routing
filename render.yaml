@@ -1,0 +1,43 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# One Docker web service (Django API + built React app on one origin) and a Key Value cache.
+services:
+  - type: web
+    name: truck-routing
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      # Render's own hostname is added automatically from RENDER_EXTERNAL_HOSTNAME.
+      # localhost: Render's health checks arrive with "Host: localhost:<PORT>".
+      # Add custom domains here, comma-separated.
+      - key: DJANGO_ALLOWED_HOSTS
+        value: .onrender.com,localhost
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: truck-routing-cache
+          property: connectionString
+      - key: TOMTOM_API_KEY
+        sync: false
+      - key: PLAN_RATE_LIMIT
+        value: 60/hour
+      - key: NUM_PROXIES
+        value: "1"
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: LOG_LEVEL
+        value: INFO
+
+  - type: keyvalue
+    name: truck-routing-cache
+    plan: free
+    # Empty list: reachable only from services in this Render account's private network.
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru

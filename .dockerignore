@@ -1,0 +1,21 @@
+# Only backend/ and frontend/ sources are needed in the build context.
+.git
+.github
+**/.DS_Store
+**/__pycache__
+**/*.pyc
+**/.venv
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+frontend/dist
+frontend/coverage
+backend/staticfiles
+.env
+.env.*
+!.env.example
+*.md
+docker-compose.yml
+render.yaml
+Dockerfile
+.dockerignore
