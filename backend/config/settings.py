@@ -28,11 +28,22 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
-# Render sets this to the service's public hostname (e.g. my-app.onrender.com).
-RENDER_EXTERNAL_HOSTNAME = env("RENDER_EXTERNAL_HOSTNAME")
-if RENDER_EXTERNAL_HOSTNAME:
-    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
-    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_EXTERNAL_HOSTNAME}")
+# Hostnames the hosting platform assigns, without the https:// scheme. Render: the service's public
+# hostname (my-app.onrender.com). Vercel: the deployment, branch and production domains.
+ON_VERCEL = env_bool("VERCEL")
+PLATFORM_HOSTNAMES = [
+    env("RENDER_EXTERNAL_HOSTNAME"),
+    env("VERCEL_URL"),
+    env("VERCEL_BRANCH_URL"),
+    env("VERCEL_PROJECT_PRODUCTION_URL"),
+]
+for _host in dict.fromkeys(h for h in PLATFORM_HOSTNAMES if h):
+    ALLOWED_HOSTS.append(_host)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{_host}")
+
+# Reverse proxies in front of the app. Vercel's edge replaces X-Forwarded-For with the client IP alone,
+# so there it defaults to 1.
+NUM_PROXIES = env("NUM_PROXIES", "1" if ON_VERCEL else "")
 
 # The app is stateless: no database, no sessions, no admin. Caching is the only storage.
 INSTALLED_APPS = [
@@ -96,7 +107,7 @@ REST_FRAMEWORK = {
     },
     # Behind a reverse proxy, throttle on the client address the proxy appended to X-Forwarded-For,
     # not on the whole header (which the client controls). Unset = no proxy (uses REMOTE_ADDR).
-    "NUM_PROXIES": int(env("NUM_PROXIES")) if env("NUM_PROXIES") else None,
+    "NUM_PROXIES": int(NUM_PROXIES) if NUM_PROXIES else None,
 }
 
 # Third-party APIs.
@@ -104,6 +115,7 @@ TOMTOM_API_KEY = env("TOMTOM_API_KEY")
 TOMTOM_BASE_URL = "https://api.tomtom.com"
 OSRM_URL = env("OSRM_URL", "https://router.project-osrm.org")
 PHOTON_URL = env("PHOTON_URL", "https://photon.komoot.io/api/")
+OPEN_METEO_GEOCODING_URL = env("OPEN_METEO_GEOCODING_URL", "https://geocoding-api.open-meteo.com/v1/search")
 OPEN_METEO_URL = env("OPEN_METEO_URL", "https://api.open-meteo.com/v1/forecast")
 
 USE_TZ = True

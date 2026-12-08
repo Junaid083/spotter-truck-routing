@@ -31,3 +31,8 @@ Thumbs.db
 .vscode/
 *.swp
 *~
+
+# Vercel
+.vercel/
+.vercel
+.env*

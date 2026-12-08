@@ -1,0 +1,10 @@
+# Not uploaded by `vercel deploy`: Vercel installs dependencies and builds on its side.
+.venv/
+node_modules/
+frontend/dist/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.vercel/
+.env
+.env.*
