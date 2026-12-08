@@ -1,7 +1,8 @@
 """Place search for the origin/destination autocomplete.
 
-TomTom Search when a key is set (same key as routing), otherwise Photon (OpenStreetMap, no key).
-Results are limited to the US, Canada and Mexico, where the trucking use case lives.
+TomTom Search when a key is set (same key as routing). Without a key: Open-Meteo's place search
+(towns and cities, fast), then Photon (OpenStreetMap, also finds addresses) if that finds nothing
+or fails. Results are limited to the US, Canada and Mexico, where the trucking use case lives.
 """
 
 from __future__ import annotations
@@ -37,12 +38,33 @@ def _tomtom(q: str) -> list[dict]:
     return out
 
 
+def _open_meteo(q: str) -> list[dict]:
+    # It matches on the place name only, so "Denver, CO" is searched as "Denver".
+    name = q.split(",")[0].strip()
+    resp = requests.get(
+        settings.OPEN_METEO_GEOCODING_URL,
+        params={"name": name, "count": 20, "language": "en", "format": "json"},
+        timeout=5,
+    )
+    resp.raise_for_status()
+    out, seen = [], set()
+    for r in resp.json().get("results", []):
+        if r.get("country_code") not in COUNTRIES:
+            continue
+        label = ", ".join(x for x in (r.get("name"), r.get("admin1"), r.get("country_code")) if x)
+        if label in seen:
+            continue
+        seen.add(label)
+        out.append({"label": label, "lat": r["latitude"], "lon": r["longitude"]})
+    return out[:6]
+
+
 def _photon(q: str) -> list[dict]:
     resp = requests.get(
         settings.PHOTON_URL,
         params={"q": q, "limit": 10, "lang": "en"},
         headers={"User-Agent": "weather-aware-truck-routing-demo"},
-        timeout=8,
+        timeout=5,
     )
     resp.raise_for_status()
     out, seen = [], set()
@@ -65,17 +87,25 @@ def _photon(q: str) -> list[dict]:
     return out[:6]
 
 
+def _free(q: str) -> list[dict]:
+    try:
+        results = _open_meteo(q)
+    except (requests.RequestException, ValueError, KeyError):
+        results = []  # fall through to Photon, which raises if it is down too
+    return results or _photon(q)
+
+
 def search(q: str) -> list[dict]:
     q = q.strip()
     if len(q) < 2:
         return []
-    key = f"geo:v1:{'tt' if settings.TOMTOM_API_KEY else 'ph'}:{q.lower()}"
+    key = f"geo:v2:{'tt' if settings.TOMTOM_API_KEY else 'free'}:{q.lower()}"
     cached = cache.get(key)
     if cached is not None:
         return cached
     try:
-        results = _tomtom(q) if settings.TOMTOM_API_KEY else _photon(q)
+        results = _tomtom(q) if settings.TOMTOM_API_KEY else _free(q)
     except (requests.RequestException, ValueError, KeyError) as exc:
-        raise GeocodingUnavailable(f"Place search failed: {exc}") from exc
+        raise GeocodingUnavailable("Place search is not responding. Try again in a moment.") from exc
     cache.set(key, results, CACHE_TTL_S)
     return results
