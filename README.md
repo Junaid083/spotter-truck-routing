@@ -2,7 +2,7 @@
 
 A trip planner for trucks. It finds three routes between two places, checks the forecast at the hour the truck reaches each point on each route, and recommends the route with the least weather risk.
 
-- **Live app:** TODO: add link
+- **Live app:** https://spotter-truck-routing-alpha.vercel.app
 - **Walkthrough video (Loom):** TODO: add link
 
 Stack: Django + Django REST Framework (Python 3.12), React 19 + TypeScript + MUI + MapLibre + deck.gl.
